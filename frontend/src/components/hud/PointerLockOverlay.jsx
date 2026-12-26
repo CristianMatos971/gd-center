@@ -1,11 +1,16 @@
+import { useShallow } from 'zustand/react/shallow'
 import { useGameStore } from '../../store/useGameStore'
 import styles from './PointerLockOverlay.module.css'
 
 export function PointerLockOverlay({ onRequestPointerLock }) {
-  const screen = useGameStore((s) => s.screen)
-  const playerName = useGameStore((s) => s.playerName)
-  const pointerLocked = useGameStore((s) => s.pointerLocked)
-  const buildMode = useGameStore((s) => s.buildMode)
+  const { screen, playerName, pointerLocked, buildMode } = useGameStore(
+    useShallow((s) => ({
+      screen: s.screen,
+      playerName: s.playerName,
+      pointerLocked: s.pointerLocked,
+      buildMode: s.buildMode,
+    }))
+  )
 
   if (screen === 'connecting') {
     return (

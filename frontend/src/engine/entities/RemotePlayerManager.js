@@ -24,7 +24,7 @@ export class RemotePlayerManager {
 
   createNameSprite(name) {
     const canvas = document.createElement('canvas')
-    canvas.width = 256
+    canvas.width = 512
     canvas.height = 64
     const ctx = canvas.getContext('2d')
     if (ctx) {
@@ -34,7 +34,7 @@ export class RemotePlayerManager {
       ctx.textBaseline = 'middle'
       const textWidth = ctx.measureText(name).width
       const padX = 24
-      const boxW = Math.min(250, textWidth + padX * 2)
+      const boxW = Math.min(504, textWidth + padX * 2)
       const boxX = (canvas.width - boxW) / 2
       ctx.fillStyle = 'rgba(15, 23, 42, 0.75)'
       ctx.beginPath()
@@ -42,7 +42,7 @@ export class RemotePlayerManager {
       ctx.fill()
 
       ctx.fillStyle = '#f8fafc'
-      ctx.fillText(name, canvas.width / 2, canvas.height / 2 + 1)
+      ctx.fillText(name, canvas.width / 2, canvas.height / 2 + 1, boxW - padX)
     }
 
     const texture = new THREE.CanvasTexture(canvas)
@@ -53,7 +53,7 @@ export class RemotePlayerManager {
       transparent: true,
     })
     const sprite = new THREE.Sprite(material)
-    sprite.scale.set(1.6, 0.4, 1)
+    sprite.scale.set(3.2, 0.4, 1)
     sprite.position.set(0, this.playerDimensions.height + 0.35, 0)
     return sprite
   }

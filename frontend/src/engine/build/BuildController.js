@@ -31,7 +31,7 @@ export class BuildController {
     this.raycaster = new BuildRaycaster()
     this.visuals = new BuildVisuals(sceneManager.scene)
     this.history = new BuildHistory(networkClient, (historyState) => {
-      useGameStore.getState().setHistoryState(historyState)
+      useGameStore.getState().actions.setHistoryState(historyState)
     })
 
     this.isFreeLookLocked = false
@@ -95,10 +95,10 @@ export class BuildController {
     if (document.pointerLockElement !== this.canvasElement) {
       this.canvasElement.requestPointerLock?.()
     } else {
-      store.setPointerLocked(true)
+      store.actions.setPointerLocked(true)
     }
 
-    store.setBuildMode(true)
+    store.actions.setBuildMode(true)
   }
 
   exitBuildMode() {
@@ -117,7 +117,7 @@ export class BuildController {
       if (document.pointerLockElement !== this.canvasElement) {
         this.canvasElement.requestPointerLock?.()
       } else {
-        store.setPointerLocked(true)
+        store.actions.setPointerLocked(true)
       }
     } else if (document.pointerLockElement === this.canvasElement) {
       document.exitPointerLock?.()
@@ -134,7 +134,7 @@ export class BuildController {
       1.0
     )
 
-    store.setBuildMode(false)
+    store.actions.setBuildMode(false)
   }
 
   toggleFreeLook() {
@@ -168,7 +168,7 @@ export class BuildController {
       if (initial) {
         const store = useGameStore.getState()
         if (store.selectedStructureId === initial.id) {
-          store.setSelectedStructurePos({
+          store.actions.setSelectedStructurePos({
             x: initial.x,
             y: initial.y,
             z: initial.z,
@@ -310,7 +310,7 @@ export class BuildController {
         this.dragState.structureId,
         dragPos
       )
-      store.setSelectedStructurePos(dragPos)
+      store.actions.setSelectedStructurePos(dragPos)
 
       this.visuals.updateGhost(
         dragPos,
@@ -369,7 +369,7 @@ export class BuildController {
         (s) => s.id === store.selectedStructureId
       )
       if (updatedSelected && this.debounceTimerId === null) {
-        store.setSelectedStructure(updatedSelected)
+        store.actions.setSelectedStructure(updatedSelected)
       }
     }
   }
@@ -382,7 +382,7 @@ export class BuildController {
         store.selectedStructureId
       )
       if (authoritative) {
-        store.setSelectedStructure(authoritative)
+        store.actions.setSelectedStructure(authoritative)
       }
     }
     this.history.handleRejected()
@@ -392,7 +392,7 @@ export class BuildController {
     const store = useGameStore.getState()
     if (store.selectedStructureId === removedId) {
       this.clearPendingDebounce()
-      store.setSelectedStructure(null)
+      store.actions.setSelectedStructure(null)
     }
   }
 
@@ -413,7 +413,7 @@ export class BuildController {
     this.cancelDrag()
     this.clearPendingDebounce()
     this.verticalOffset = 0
-    useGameStore.getState().copyStructureToDraft(structure)
+    useGameStore.getState().actions.copyStructureToDraft(structure)
   }
 
   copyHoveredOrSelectedStructure() {
@@ -442,7 +442,7 @@ export class BuildController {
     const store = useGameStore.getState()
     const { width, height, depth } = store.draftSize
     const nextSize = { width: depth, height, depth: width }
-    store.setDraftSize(nextSize)
+    store.actions.setDraftSize(nextSize)
 
     if (store.selectedStructureId) {
       this.scheduleSelectedUpdate(null, nextSize, store.draftColor)
@@ -469,7 +469,7 @@ export class BuildController {
     const existing = this.structureManager.getById(targetId)
     this.clearPendingDebounce()
     if (store.selectedStructureId === targetId) {
-      store.setSelectedStructure(null)
+      store.actions.setSelectedStructure(null)
     }
     if (existing) {
       this.history.recordRemove(existing)
@@ -501,7 +501,7 @@ export class BuildController {
     }
     this.pendingPositionOverride = nextPos
     this.structureManager.setTemporaryPosition(current.id, nextPos)
-    store.setSelectedStructurePos(nextPos)
+    store.actions.setSelectedStructurePos(nextPos)
     this.scheduleSelectedUpdate(nextPos, store.draftSize, store.draftColor)
   }
 
@@ -524,7 +524,7 @@ export class BuildController {
     }
     this.pendingPositionOverride = nextPos
     this.structureManager.setTemporaryPosition(current.id, nextPos)
-    store.setSelectedStructurePos(nextPos)
+    store.actions.setSelectedStructurePos(nextPos)
     this.scheduleSelectedUpdate(nextPos, store.draftSize, store.draftColor)
   }
 
@@ -536,7 +536,7 @@ export class BuildController {
 
     const store = useGameStore.getState()
     const nextSize = { ...store.draftSize, [field]: clamped }
-    store.setDraftSize({ [field]: clamped })
+    store.actions.setDraftSize({ [field]: clamped })
 
     if (store.selectedStructureId) {
       this.scheduleSelectedUpdate(null, nextSize, store.draftColor)
@@ -546,7 +546,7 @@ export class BuildController {
   updateDraftColor(nextColor) {
     if (typeof nextColor !== 'string') return
     const store = useGameStore.getState()
-    store.setDraftColor(nextColor)
+    store.actions.setDraftColor(nextColor)
 
     if (store.selectedStructureId) {
       this.scheduleSelectedUpdate(null, store.draftSize, nextColor)
@@ -673,10 +673,10 @@ export class BuildController {
         : null
 
       if (pickedStructure) {
-        store.setSelectedStructure(pickedStructure)
+        store.actions.setSelectedStructure(pickedStructure)
         this.startDrag(2, pickedStructure, hit, e.clientX, e.clientY)
       } else {
-        store.setSelectedStructure(null)
+        store.actions.setSelectedStructure(null)
         this.dragState = null
       }
     }
@@ -709,7 +709,7 @@ export class BuildController {
           depth: store.draftSize.depth,
           color: store.draftColor,
         }
-        store.setSelectedStructure(updatedPayload)
+        store.actions.setSelectedStructure(updatedPayload)
         this.history.recordUpdate(initial, updatedPayload)
         this.networkClient.sendBuildUpdate(updatedPayload)
       } else {
@@ -794,7 +794,7 @@ export class BuildController {
       }
       this.cancelDrag()
       this.clearPendingDebounce()
-      store.setSelectedStructure(null)
+      store.actions.setSelectedStructure(null)
       return
     }
 
@@ -826,17 +826,17 @@ export class BuildController {
       case 'Digit1':
         this.cancelDrag()
         this.verticalOffset = 0
-        store.selectBuildKind('wall')
+        store.actions.selectBuildKind('wall')
         break
       case 'Digit2':
         this.cancelDrag()
         this.verticalOffset = 0
-        store.selectBuildKind('floor')
+        store.actions.selectBuildKind('floor')
         break
       case 'Digit3':
         this.cancelDrag()
         this.verticalOffset = 0
-        store.selectBuildKind('block')
+        store.actions.selectBuildKind('block')
         break
       case 'KeyQ':
       case 'Delete':

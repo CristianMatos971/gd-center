@@ -1,9 +1,14 @@
+import { useShallow } from 'zustand/react/shallow'
 import { useGameStore } from '../../store/useGameStore'
 import styles from './DebugPanel.module.css'
 
 export function DebugPanel() {
-  const debugVisible = useGameStore((s) => s.debugVisible)
-  const debugStats = useGameStore((s) => s.debugStats)
+  const { debugVisible, debugStats } = useGameStore(
+    useShallow((s) => ({
+      debugVisible: s.debugVisible,
+      debugStats: s.debugStats,
+    }))
+  )
 
   if (!debugVisible) {
     return null

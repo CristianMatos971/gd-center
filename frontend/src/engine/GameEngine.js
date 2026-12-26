@@ -38,18 +38,18 @@ export class GameEngine {
 
     this.inputManager = new InputManager(this.sceneManager.domElement, {
       onPointerLockChange: (locked) => {
-        useGameStore.getState().setPointerLocked(locked)
+        useGameStore.getState().actions.setPointerLocked(locked)
       },
       onLookChange: (yaw, pitch) => {
         this.sceneManager.camera.rotation.y = yaw
         this.sceneManager.camera.rotation.x = pitch
       },
       onToggleDebug: () => {
-        useGameStore.getState().toggleDebugVisible()
+        useGameStore.getState().actions.toggleDebugVisible()
       },
       onCycleFakeLatency: () => {
         const fakeLatencyMs = this.networkClient.cycleFakeLatency()
-        useGameStore.getState().updateDebugStats({ fakeLatencyMs })
+        useGameStore.getState().actions.updateDebugStats({ fakeLatencyMs })
       },
       onTabVisible: () => {
         this.accumulator = 0
@@ -79,23 +79,23 @@ export class GameEngine {
       },
       onBuildRejected: (msg) => {
         this.buildController?.handleBuildRejected()
-        useGameStore.getState().showRejectionToast(msg.code)
+        useGameStore.getState().actions.showRejectionToast(msg.code)
       },
       onServerError: (message) => {
         useGameStore
           .getState()
-          .resetToLogin(message || 'Nome rejeitado pelo servidor.')
+          .actions.resetToLogin(message || 'Nome rejeitado pelo servidor.')
       },
       onClose: () => {
         const store = useGameStore.getState()
         if (store.screen !== 'error') {
-          store.resetToLogin('Conexão com o servidor foi perdida.')
+          store.actions.resetToLogin('Conexão com o servidor foi perdida.')
         }
       },
       onError: (hasWelcomed) => {
         const store = useGameStore.getState()
         if (!hasWelcomed && store.screen !== 'error') {
-          store.resetToLogin(
+          store.actions.resetToLogin(
             'Não foi possível conectar ao servidor WebSocket (/ws).'
           )
         }
@@ -124,10 +124,10 @@ export class GameEngine {
   }
 
   handleWelcome(msg) {
-    const store = useGameStore.getState()
-    store.setPlayerId(msg.playerId)
-    store.setConnectionStatus('connected')
-    store.setScreen('playing')
+    const { actions } = useGameStore.getState()
+    actions.setPlayerId(msg.playerId)
+    actions.setConnectionStatus('connected')
+    actions.setScreen('playing')
 
     this.structureManager.loadInitial(msg.structures || [])
 
@@ -145,7 +145,7 @@ export class GameEngine {
         })
       }
     }
-    store.setOnlinePlayers(playersMap)
+    actions.setOnlinePlayers(playersMap)
 
     this.applyImmediateTransform(
       msg.self.x,
@@ -162,7 +162,7 @@ export class GameEngine {
 
   handlePlayerJoined(msg) {
     const store = useGameStore.getState()
-    store.upsertOnlinePlayer(msg.id, msg.name)
+    store.actions.upsertOnlinePlayer(msg.id, msg.name)
     if (msg.id !== store.playerId) {
       this.remotePlayers.upsert(msg.id, msg.name, {
         timestamp: performance.now(),
@@ -176,7 +176,7 @@ export class GameEngine {
   }
 
   handlePlayerLeft(msg) {
-    useGameStore.getState().removeOnlinePlayer(msg.id)
+    useGameStore.getState().actions.removeOnlinePlayer(msg.id)
     this.remotePlayers.remove(msg.id)
   }
 
@@ -263,7 +263,7 @@ export class GameEngine {
         this.frameCount = 0
         this.fpsWindowStart = now
 
-        useGameStore.getState().updateDebugStats({
+        useGameStore.getState().actions.updateDebugStats({
           rtt: this.networkClient.latestRtt,
           pendingInputs: this.localPlayer.pendingInputCount,
           lastCorrectionDistance: this.localPlayer.lastCorrectionDistance,

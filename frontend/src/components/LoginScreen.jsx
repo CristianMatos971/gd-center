@@ -1,26 +1,37 @@
 import { useState } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 import { useGameStore } from '../store/useGameStore'
 import styles from './LoginScreen.module.css'
 
-export function LoginScreen() {
-  const screen = useGameStore((s) => s.screen)
-  const playerName = useGameStore((s) => s.playerName)
-  const errorMessage = useGameStore((s) => s.errorMessage)
+const MAX_NAME_LENGTH = 32
 
-  const setPlayerName = useGameStore((s) => s.setPlayerName)
-  const setMapData = useGameStore((s) => s.setMapData)
-  const setScreen = useGameStore((s) => s.setScreen)
-  const setConnectionStatus = useGameStore((s) => s.setConnectionStatus)
-  const setErrorMessage = useGameStore((s) => s.setErrorMessage)
-  const resetToLogin = useGameStore((s) => s.resetToLogin)
+export function LoginScreen() {
+  const { screen, playerName, errorMessage } = useGameStore(
+    useShallow((s) => ({
+      screen: s.screen,
+      playerName: s.playerName,
+      errorMessage: s.errorMessage,
+    }))
+  )
+
+  const {
+    setPlayerName,
+    setMapData,
+    setScreen,
+    setConnectionStatus,
+    setErrorMessage,
+    resetToLogin,
+  } = useGameStore((s) => s.actions)
 
   const [isFetchingMap, setIsFetchingMap] = useState(false)
 
   const handlePlay = async (e) => {
     e.preventDefault()
     const trimmed = playerName.trim()
-    if (trimmed.length < 1 || trimmed.length > 16) {
-      setErrorMessage('O nome deve ter entre 1 e 16 caracteres.')
+    if (trimmed.length < 1 || trimmed.length > MAX_NAME_LENGTH) {
+      setErrorMessage(
+        `O nome deve ter entre 1 e ${MAX_NAME_LENGTH} caracteres.`
+      )
       return
     }
 
@@ -73,8 +84,8 @@ export function LoginScreen() {
             <input
               id="player-name"
               type="text"
-              maxLength={16}
-              placeholder="Digite seu nome (máx. 16)"
+              maxLength={MAX_NAME_LENGTH}
+              placeholder={`Digite seu nome (máx. ${MAX_NAME_LENGTH})`}
               value={playerName}
               onChange={(e) => setPlayerName(e.target.value)}
               disabled={isFetchingMap}

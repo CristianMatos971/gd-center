@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { useShallow } from 'zustand/react/shallow'
 import { useGameStore } from '../../store/useGameStore'
 import styles from './BuildPanel.module.css'
 
@@ -9,20 +10,37 @@ const KIND_LABELS = [
 ]
 
 export function BuildPanel({ engineRef }) {
-  const mapData = useGameStore((s) => s.mapData)
-  const buildMode = useGameStore((s) => s.buildMode)
-  const selectedKind = useGameStore((s) => s.selectedKind)
-  const draftSize = useGameStore((s) => s.draftSize)
-  const draftColor = useGameStore((s) => s.draftColor)
-  const selectedStructureId = useGameStore((s) => s.selectedStructureId)
-  const selectedStructurePos = useGameStore((s) => s.selectedStructurePos)
-  const rejectionToast = useGameStore((s) => s.rejectionToast)
-  const canUndo = useGameStore((s) => s.canUndo)
-  const canRedo = useGameStore((s) => s.canRedo)
-  const pointerLocked = useGameStore((s) => s.pointerLocked)
+  const {
+    mapData,
+    buildMode,
+    selectedKind,
+    draftSize,
+    draftColor,
+    selectedStructureId,
+    selectedStructurePos,
+    rejectionToast,
+    canUndo,
+    canRedo,
+    pointerLocked,
+  } = useGameStore(
+    useShallow((s) => ({
+      mapData: s.mapData,
+      buildMode: s.buildMode,
+      selectedKind: s.selectedKind,
+      draftSize: s.draftSize,
+      draftColor: s.draftColor,
+      selectedStructureId: s.selectedStructureId,
+      selectedStructurePos: s.selectedStructurePos,
+      rejectionToast: s.rejectionToast,
+      canUndo: s.canUndo,
+      canRedo: s.canRedo,
+      pointerLocked: s.pointerLocked,
+    }))
+  )
 
-  const selectBuildKind = useGameStore((s) => s.selectBuildKind)
-  const clearRejectionToast = useGameStore((s) => s.clearRejectionToast)
+  const { selectBuildKind, clearRejectionToast } = useGameStore(
+    (s) => s.actions
+  )
 
   const colorInputRef = useRef(null)
 

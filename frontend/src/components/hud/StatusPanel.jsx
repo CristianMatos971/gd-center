@@ -1,10 +1,15 @@
+import { useShallow } from 'zustand/react/shallow'
 import { useGameStore } from '../../store/useGameStore'
 import styles from './StatusPanel.module.css'
 
 export function StatusPanel() {
-  const playerName = useGameStore((s) => s.playerName)
-  const onlinePlayers = useGameStore((s) => s.onlinePlayers)
-  const buildMode = useGameStore((s) => s.buildMode)
+  const { playerName, onlinePlayers, buildMode } = useGameStore(
+    useShallow((s) => ({
+      playerName: s.playerName,
+      onlinePlayers: s.onlinePlayers,
+      buildMode: s.buildMode,
+    }))
+  )
 
   const onlineCount = Object.keys(onlinePlayers).length
 
