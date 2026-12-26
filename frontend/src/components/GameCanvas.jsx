@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { GameEngine } from '../engine/GameEngine'
 import { useGameStore } from '../store/useGameStore'
+import styles from './GameCanvas.module.css'
 
 export function GameCanvas({ engineRef }) {
   const mapData = useGameStore((s) => s.mapData)
@@ -25,5 +26,5 @@ export function GameCanvas({ engineRef }) {
     }
   }, [mapData, engineRef])
 
-  return <div ref={containerRef} className="game-canvas-container" />
+  return <div ref={containerRef} className={styles.container} />
 }

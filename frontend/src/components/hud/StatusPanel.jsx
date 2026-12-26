@@ -1,4 +1,5 @@
 import { useGameStore } from '../../store/useGameStore'
+import styles from './StatusPanel.module.css'
 
 export function StatusPanel() {
   const playerName = useGameStore((s) => s.playerName)
@@ -8,16 +9,16 @@ export function StatusPanel() {
   const onlineCount = Object.keys(onlinePlayers).length
 
   return (
-    <div className="hud-top-left">
-      <div className="hud-item">
-        <span className="hud-label">Jogador:</span>{' '}
+    <div className={styles.panel}>
+      <div>
+        <span className={styles.label}>Jogador:</span>{' '}
         <strong>{playerName}</strong>
       </div>
-      <div className="hud-item">
-        <span className="hud-label">Online:</span>{' '}
+      <div>
+        <span className={styles.label}>Online:</span>{' '}
         <strong>{onlineCount}</strong>
       </div>
-      <div className="hud-hint">
+      <div className={styles.hint}>
         B: {buildMode ? 'Sair Construção' : 'Construir'} | F3: Debug | F4:
         Latência
       </div>

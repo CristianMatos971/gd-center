@@ -3,6 +3,7 @@ import { BuildPanel } from './BuildPanel'
 import { DebugPanel } from './DebugPanel'
 import { PointerLockOverlay } from './PointerLockOverlay'
 import { StatusPanel } from './StatusPanel'
+import styles from './Hud.module.css'
 
 export function Hud({ engineRef, onRequestPointerLock }) {
   const screen = useGameStore((s) => s.screen)
@@ -13,12 +14,14 @@ export function Hud({ engineRef, onRequestPointerLock }) {
     <>
       {screen === 'playing' && (
         <>
-          <div className="hud-left-stack">
+          <div className={styles.leftStack}>
             <StatusPanel />
             <BuildPanel engineRef={engineRef} />
           </div>
           <DebugPanel />
-          {(!buildMode || pointerLocked) && <div className="crosshair" />}
+          {(!buildMode || pointerLocked) && (
+            <div className={styles.crosshair} />
+          )}
         </>
       )}
       <PointerLockOverlay onRequestPointerLock={onRequestPointerLock} />

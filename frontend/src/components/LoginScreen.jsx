@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useGameStore } from '../store/useGameStore'
+import styles from './LoginScreen.module.css'
 
 export function LoginScreen() {
   const screen = useGameStore((s) => s.screen)
@@ -46,18 +47,18 @@ export function LoginScreen() {
   }
 
   return (
-    <div className="login-backdrop">
-      <div className="login-card">
+    <div className={styles.backdrop}>
+      <div className={styles.card}>
         <h1>GD Center</h1>
-        <p className="subtitle">Campus UFGD — Multiplayer 3D</p>
+        <p className={styles.subtitle}>Campus UFGD — Multiplayer 3D</p>
 
         {errorMessage && (
-          <div className="error-banner" role="alert">
+          <div className={styles.errorBanner} role="alert">
             <span>{errorMessage}</span>
             {screen === 'error' && (
               <button
                 type="button"
-                className="secondary-btn"
+                className={styles.secondaryButton}
                 onClick={() => resetToLogin(null)}
               >
                 Voltar ao início
@@ -67,7 +68,7 @@ export function LoginScreen() {
         )}
 
         {screen === 'login' && (
-          <form onSubmit={handlePlay} className="login-form">
+          <form onSubmit={handlePlay} className={styles.form}>
             <label htmlFor="player-name">Seu nome</label>
             <input
               id="player-name"
@@ -81,7 +82,7 @@ export function LoginScreen() {
             />
             <button
               type="submit"
-              className="play-btn"
+              className={styles.playButton}
               disabled={isFetchingMap || playerName.trim().length === 0}
             >
               {isFetchingMap ? 'CARREGANDO...' : 'JOGAR'}

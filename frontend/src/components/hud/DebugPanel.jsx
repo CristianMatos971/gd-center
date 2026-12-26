@@ -1,4 +1,5 @@
 import { useGameStore } from '../../store/useGameStore'
+import styles from './DebugPanel.module.css'
 
 export function DebugPanel() {
   const debugVisible = useGameStore((s) => s.debugVisible)
@@ -9,8 +10,8 @@ export function DebugPanel() {
   }
 
   return (
-    <div className="debug-panel">
-      <div className="debug-title">Diagnóstico de Rede / Motor (F3)</div>
+    <div className={styles.panel}>
+      <div className={styles.title}>Diagnóstico de Rede / Motor (F3)</div>
       <div>RTT (ping/pong): {debugStats.rtt} ms</div>
       <div>Inputs pendentes: {debugStats.pendingInputs}</div>
       <div>

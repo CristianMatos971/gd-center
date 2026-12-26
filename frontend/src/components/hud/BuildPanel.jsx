@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { useGameStore } from '../../store/useGameStore'
+import styles from './BuildPanel.module.css'
 
 const KIND_LABELS = [
   { key: 'wall', label: 'Parede', shortcut: '1' },
@@ -65,34 +66,34 @@ export function BuildPanel({ engineRef }) {
   return (
     <>
       {rejectionToast && (
-        <div className="build-toast" role="status">
+        <div className={styles.toast} role="status">
           {rejectionToast.message}
         </div>
       )}
 
-      <div className="build-panel">
-        <div className="build-panel-header">
-          <span className="build-panel-title">Modo Construção</span>
+      <div className={styles.panel}>
+        <div className={styles.header}>
+          <span className={styles.title}>Modo Construção</span>
           <button
             type="button"
-            className="build-btn build-btn-exit"
+            className={`${styles.button} ${styles.exitButton}`}
             onClick={() => getBuildCtrl()?.exitBuildMode()}
           >
             Sair (B)
           </button>
         </div>
 
-        <div className="build-btn-row">
+        <div className={styles.buttonRow}>
           <button
             type="button"
-            className={`build-btn ${pointerLocked ? 'active' : ''}`}
+            className={`${styles.button} ${pointerLocked ? styles.active : ''}`}
             onClick={() => getBuildCtrl()?.toggleFreeLook()}
           >
             Free Look (F): {pointerLocked ? 'Ativo' : 'Livre'}
           </button>
           <button
             type="button"
-            className="build-btn"
+            className={styles.button}
             disabled={!canUndo}
             onClick={() => getBuildCtrl()?.undo()}
           >
@@ -100,7 +101,7 @@ export function BuildPanel({ engineRef }) {
           </button>
           <button
             type="button"
-            className="build-btn"
+            className={styles.button}
             disabled={!canRedo}
             onClick={() => getBuildCtrl()?.redo()}
           >
@@ -108,16 +109,18 @@ export function BuildPanel({ engineRef }) {
           </button>
         </div>
 
-        <div className="build-section">
-          <span className="build-section-label">Tipo para Colocar (1 / 2 / 3)</span>
-          <div className="build-btn-row">
+        <div className={styles.section}>
+          <span className={styles.sectionLabel}>
+            Tipo para Colocar (1 / 2 / 3)
+          </span>
+          <div className={styles.buttonRow}>
             {KIND_LABELS.map((item) => (
               <button
                 key={item.key}
                 type="button"
-                className={`build-btn ${
+                className={`${styles.button} ${
                   !selectedStructureId && selectedKind === item.key
-                    ? 'active'
+                    ? styles.active
                     : ''
                 }`}
                 onClick={() => {
@@ -135,12 +138,12 @@ export function BuildPanel({ engineRef }) {
         </div>
 
         {selectedStructureId && selectedStructurePos && (
-          <div className="build-section">
-            <span className="build-section-label">
+          <div className={styles.section}>
+            <span className={styles.sectionLabel}>
               Posição do Objeto (Arraste ou Setas/PgUp/PgDn)
             </span>
-            <div className="build-dimensions-grid">
-              <label className="build-field">
+            <div className={styles.dimensionsGrid}>
+              <label className={styles.field}>
                 <span>X</span>
                 <input
                   type="number"
@@ -154,7 +157,7 @@ export function BuildPanel({ engineRef }) {
                   }
                 />
               </label>
-              <label className="build-field">
+              <label className={styles.field}>
                 <span>Y</span>
                 <input
                   type="number"
@@ -168,7 +171,7 @@ export function BuildPanel({ engineRef }) {
                   }
                 />
               </label>
-              <label className="build-field">
+              <label className={styles.field}>
                 <span>Z</span>
                 <input
                   type="number"
@@ -186,10 +189,10 @@ export function BuildPanel({ engineRef }) {
           </div>
         )}
 
-        <div className="build-section">
-          <span className="build-section-label">Dimensões (m)</span>
-          <div className="build-dimensions-grid">
-            <label className="build-field">
+        <div className={styles.section}>
+          <span className={styles.sectionLabel}>Dimensões (m)</span>
+          <div className={styles.dimensionsGrid}>
+            <label className={styles.field}>
               <span>Largura</span>
               <input
                 type="number"
@@ -202,7 +205,7 @@ export function BuildPanel({ engineRef }) {
                 }
               />
             </label>
-            <label className="build-field">
+            <label className={styles.field}>
               <span>Altura</span>
               <input
                 type="number"
@@ -215,7 +218,7 @@ export function BuildPanel({ engineRef }) {
                 }
               />
             </label>
-            <label className="build-field">
+            <label className={styles.field}>
               <span>Profund.</span>
               <input
                 type="number"
@@ -231,8 +234,8 @@ export function BuildPanel({ engineRef }) {
           </div>
         </div>
 
-        <div className="build-section build-row-inline">
-          <label className="build-color-label">
+        <div className={`${styles.section} ${styles.inlineRow}`}>
+          <label className={styles.colorLabel}>
             <span>Cor (X)</span>
             <input
               ref={colorInputRef}
@@ -244,7 +247,7 @@ export function BuildPanel({ engineRef }) {
 
           <button
             type="button"
-            className="build-btn"
+            className={styles.button}
             onClick={() => getBuildCtrl()?.rotate90()}
           >
             Girar 90° (R)
@@ -252,7 +255,7 @@ export function BuildPanel({ engineRef }) {
 
           <button
             type="button"
-            className="build-btn"
+            className={styles.button}
             onClick={() => getBuildCtrl()?.copyHoveredOrSelectedStructure()}
           >
             Copiar (G)
@@ -260,14 +263,14 @@ export function BuildPanel({ engineRef }) {
 
           <button
             type="button"
-            className="build-btn build-btn-danger"
+            className={`${styles.button} ${styles.dangerButton}`}
             onClick={() => getBuildCtrl()?.removeSelectedOrHoveredStructure()}
           >
             Remover (Q)
           </button>
         </div>
 
-        <div className="build-shortcuts">
+        <div className={styles.shortcuts}>
           <div>
             <strong>Mouse Esq:</strong> Colocar |{' '}
             <strong>Mouse Dir:</strong> Selecionar / Arrastar

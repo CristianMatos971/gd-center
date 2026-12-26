@@ -1,0 +1,29 @@
+.overlay {
+  position: absolute;
+  inset: 0;
+  background: var(--color-surface-overlay);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: var(--z-overlay);
+  cursor: pointer;
+}
+
+.box {
+  background: var(--color-surface-panel);
+  border: 1px solid var(--color-border-overlay);
+  padding: 1.5rem 2.25rem;
+  border-radius: var(--radius-lg);
+  text-align: center;
+}
+
+.box h2 {
+  font-size: 1.4rem;
+  margin-bottom: 0.4rem;
+  color: var(--color-accent);
+}
+
+.box p {
+  font-size: 0.9rem;
+  color: var(--color-text-secondary);
+}

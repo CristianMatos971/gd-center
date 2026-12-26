@@ -1,5 +1,5 @@
 import { useRef } from 'react'
-import './App.css'
+import styles from './App.module.css'
 import { GameCanvas } from './components/GameCanvas'
 import { LoginScreen } from './components/LoginScreen'
 import { Hud } from './components/hud/Hud'
@@ -14,7 +14,7 @@ export function App() {
   }
 
   return (
-    <div className="game-wrapper">
+    <div className={styles.gameWrapper}>
       <GameCanvas engineRef={engineRef} />
       <Hud
         engineRef={engineRef}

@@ -1,4 +1,5 @@
 import { useGameStore } from '../../store/useGameStore'
+import styles from './PointerLockOverlay.module.css'
 
 export function PointerLockOverlay({ onRequestPointerLock }) {
   const screen = useGameStore((s) => s.screen)
@@ -8,8 +9,8 @@ export function PointerLockOverlay({ onRequestPointerLock }) {
 
   if (screen === 'connecting') {
     return (
-      <div className="pointer-overlay">
-        <div className="pointer-overlay-box">
+      <div className={styles.overlay}>
+        <div className={styles.box}>
           <h2>Conectando ao servidor...</h2>
           <p>Entrando no campus como {playerName}</p>
         </div>
@@ -23,8 +24,8 @@ export function PointerLockOverlay({ onRequestPointerLock }) {
 
   if (!pointerLocked) {
     return (
-      <div className="pointer-overlay" onClick={onRequestPointerLock}>
-        <div className="pointer-overlay-box">
+      <div className={styles.overlay} onClick={onRequestPointerLock}>
+        <div className={styles.box}>
           <h2>Clique para jogar</h2>
           <p>
             WASD: Mover | Shift: Correr | Espaço: Pular | Mouse: Olhar | B:
