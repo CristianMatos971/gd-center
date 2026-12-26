@@ -79,7 +79,7 @@ public class GameLoopService {
             }
             executor.shutdownNow();
         }
-        structureRegistry.flushToDisk();
+        structureRegistry.flushPendingChanges();
     }
 
     public void enqueueJoin(WebSocketSession session, JoinRequestDTO request) {

@@ -13,9 +13,9 @@ const MAX_ACCUMULATOR_STEPS = 5
 export class GameEngine {
   constructor(container, mapData, playerName) {
     this.mapData = mapData
+    
     this.isDisposed = false
     this.animationFrameId = null
-
     this.accumulator = 0
     this.lastFrameTime = 0
     this.latestServerTick = 0

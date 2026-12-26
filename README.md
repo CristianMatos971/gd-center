@@ -7,6 +7,7 @@
 Make sure you have the following installed on your machine:
 - **Java 21 (LTS)** (recommended: Eclipse Temurin 21)
 - **Node.js 22 LTS** (minimum 22.12; includes `npm`)
+- **Docker** (with Docker Compose)
 - **Git**
 
 *(You do not need to install Maven globally, as the backend uses the Maven Wrapper.)*
@@ -15,17 +16,28 @@ Make sure you have the following installed on your machine:
 
 ```text
 gd-center/
-├── backend/       # Java 21 + Spring Boot 4.1.2 server (Web & WebSocket)
-├── frontend/      # React + JavaScript + Three.js web client (Vite)
-├── tools/         # Procedural campus layout generator
-├── .gitattributes # Line ending normalization (LF/CRLF)
-├── .gitignore     # Git ignore rules for the monorepo root
-└── README.md      # Project documentation
+├── backend/            # Java 21 + Spring Boot 4.1.2 server (Web, WebSocket, JPA, Flyway)
+├── frontend/           # React + JavaScript + Three.js web client (Vite)
+├── tools/              # Procedural campus layout generator
+├── docker-compose.yml  # Local PostgreSQL 17 database
+├── .gitattributes      # Line ending normalization (LF/CRLF)
+├── .gitignore          # Git ignore rules for the monorepo root
+└── README.md           # Project documentation
 ```
 
 ## How to Run the Project
 
-### 1. Backend (Port `8080`)
+### 1. Database (PostgreSQL — Port `5432`)
+
+From the repository root, start the PostgreSQL container:
+
+```bash
+docker compose up -d
+```
+
+Flyway runs schema and initial campus seed migrations automatically when the backend starts.
+
+### 2. Backend (Port `8080`)
 
 Navigate to the `backend/` folder and start the server using the Maven Wrapper:
 
@@ -43,7 +55,7 @@ cd backend
 
 The server will be available at `http://localhost:8080`.
 
-### 2. Frontend (Port `5173`)
+### 3. Frontend (Port `5173`)
 
 In another terminal, navigate to the `frontend/` folder, install dependencies, and start the development server:
 

@@ -107,19 +107,14 @@ public class StructureRegistry {
         updatedIdsThisTick.clear();
         removedIdsThisTick.clear();
 
-        persistenceService.markDirty(cachedStructures);
+        persistenceService.recordChanges(added, updated, removedIds);
 
         return Optional.of(new StructuresUpdateResponseDTO(added, updated, removedIds));
     }
 
-    public void flushToDisk() {
-        if (!addedIdsThisTick.isEmpty() || !updatedIdsThisTick.isEmpty() || !removedIdsThisTick.isEmpty()) {
-            addedIdsThisTick.clear();
-            updatedIdsThisTick.clear();
-            removedIdsThisTick.clear();
-            persistenceService.markDirty(cachedStructures);
-        }
-        persistenceService.flushIfDirtySafely();
+    public void flushPendingChanges() {
+        drainTickChanges();
+        persistenceService.flushPendingSafely();
     }
 
     private void rebuildCaches() {

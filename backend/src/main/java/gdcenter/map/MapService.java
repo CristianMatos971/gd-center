@@ -1,71 +1,72 @@
 package gdcenter.map;
 
-import org.springframework.core.io.ClassPathResource;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
-import tools.jackson.databind.ObjectMapper;
 
-import java.io.IOException;
-import java.io.InputStream;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 @Service
 public class MapService {
 
-    private static final String MAP_RESOURCE_PATH = "maps/ufgd-campus.json";
-    private static final String PHYSICS_RESOURCE_PATH = "game-physics.json";
-
-    private record CampusSettingsFile(
-            int version,
-            String name,
-            MapData.Sky sky,
-            MapData.Ground ground,
-            MapData.Bounds bounds,
-            List<MapData.SpawnPoint> spawnPoints,
-            BuildConfig build
-    ) {}
-
+    private final String mapId;
     private final MapData mapData;
 
-    public MapService(ObjectMapper objectMapper) {
-        this.mapData = loadAndValidate(objectMapper, MAP_RESOURCE_PATH, PHYSICS_RESOURCE_PATH);
+    public MapService(
+            @Value("${gdcenter.map.id:ufgd-campus}") String mapId,
+            MapRepository mapRepository,
+            MapSpawnPointRepository spawnPointRepository,
+            MapBuildKindRepository buildKindRepository
+    ) {
+        this.mapId = mapId;
+        this.mapData = loadAndValidate(mapId, mapRepository, spawnPointRepository, buildKindRepository);
     }
 
-    public static MapData loadAndValidate(
-            ObjectMapper objectMapper,
-            String mapResourcePath,
-            String physicsResourcePath
+    private static MapData loadAndValidate(
+            String mapId,
+            MapRepository mapRepository,
+            MapSpawnPointRepository spawnPointRepository,
+            MapBuildKindRepository buildKindRepository
     ) {
-        CampusSettingsFile campus = readResource(objectMapper, mapResourcePath, CampusSettingsFile.class);
-        MapData.Physics physics = readResource(objectMapper, physicsResourcePath, MapData.Physics.class);
+        MapEntity entity = mapRepository.findById(mapId)
+                .orElseThrow(() -> new IllegalStateException("Map not found in database: " + mapId));
+
+        List<MapData.SpawnPoint> spawnPoints = spawnPointRepository.findByMapIdOrderBySortOrderAsc(mapId)
+                .stream()
+                .map(MapSpawnPointEntity::toDomain)
+                .toList();
+
+        Map<String, BuildConfig.KindSpec> kinds = new LinkedHashMap<>();
+        for (MapBuildKindEntity kindEntity : buildKindRepository.findByMapId(mapId)) {
+            kinds.put(kindEntity.getKind(), kindEntity.toDomain());
+        }
+
+        BuildConfig buildConfig = new BuildConfig(
+                entity.getBuildGrid(),
+                entity.getBuildMinSize(),
+                entity.getBuildMaxSize(),
+                entity.getBuildMaxStructures(),
+                entity.getBuildMaxY(),
+                Map.copyOf(kinds)
+        );
 
         MapData combined = new MapData(
-                campus.version(),
-                campus.name(),
-                campus.sky(),
-                campus.ground(),
-                campus.bounds(),
-                campus.spawnPoints(),
-                physics,
-                campus.build()
+                entity.getVersion(),
+                entity.getName(),
+                new MapData.Sky(entity.getSkyColor()),
+                new MapData.Ground(entity.getGroundY(), entity.getGroundColor()),
+                new MapData.Bounds(entity.getMinX(), entity.getMaxX(), entity.getMinZ(), entity.getMaxZ()),
+                spawnPoints,
+                entity.getPhysics().toDomain(),
+                buildConfig
         );
         combined.validate();
         return combined;
     }
 
-    private static <T> T readResource(ObjectMapper objectMapper, String resourcePath, Class<T> type) {
-        ClassPathResource resource = new ClassPathResource(resourcePath);
-        if (!resource.exists()) {
-            throw new IllegalStateException("Required resource not found: " + resourcePath);
-        }
-        try (InputStream is = resource.getInputStream()) {
-            T data = objectMapper.readValue(is, type);
-            if (data == null) {
-                throw new IllegalStateException("Resource is empty: " + resourcePath);
-            }
-            return data;
-        } catch (IOException e) {
-            throw new IllegalStateException("Failed to load resource from " + resourcePath, e);
-        }
+    public String getMapId() {
+        return mapId;
     }
 
     public MapData getMapData() {

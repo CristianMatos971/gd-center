@@ -6,12 +6,15 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.Executors;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.TimeUnit;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicReference;
 
 @Service
 public class StructurePersistenceService {
@@ -19,19 +22,18 @@ public class StructurePersistenceService {
     private static final Logger log = LoggerFactory.getLogger(StructurePersistenceService.class);
     private static final long SAVE_INTERVAL_MS = 1000L;
 
-    private final StructureRepository repository;
-    private final AtomicBoolean dirty = new AtomicBoolean(false);
-    private final AtomicReference<List<Structure>> latestSnapshot = new AtomicReference<>(List.of());
+    private final StructureStore store;
+    private final Object deltaLock = new Object();
+    private final Map<String, Structure> pendingUpserts = new LinkedHashMap<>();
+    private final Set<String> pendingRemovals = new LinkedHashSet<>();
     private ScheduledExecutorService writerExecutor;
 
-    public StructurePersistenceService(StructureRepository repository) {
-        this.repository = repository;
+    public StructurePersistenceService(StructureStore store) {
+        this.store = store;
     }
 
     public List<Structure> loadInitialStructures() {
-        List<Structure> initial = repository.loadAll();
-        latestSnapshot.set(initial);
-        return initial;
+        return store.loadAll();
     }
 
     @PostConstruct
@@ -42,16 +44,28 @@ public class StructurePersistenceService {
             return t;
         });
         this.writerExecutor.scheduleWithFixedDelay(
-                this::flushIfDirtySafely,
+                this::flushPendingSafely,
                 SAVE_INTERVAL_MS,
                 SAVE_INTERVAL_MS,
                 TimeUnit.MILLISECONDS
         );
     }
 
-    public void markDirty(List<Structure> immutableStructures) {
-        latestSnapshot.set(immutableStructures);
-        dirty.set(true);
+    public void recordChanges(List<Structure> added, List<Structure> updated, List<String> removedIds) {
+        synchronized (deltaLock) {
+            for (String id : removedIds) {
+                pendingUpserts.remove(id);
+                pendingRemovals.add(id);
+            }
+            for (Structure structure : added) {
+                pendingRemovals.remove(structure.id());
+                pendingUpserts.put(structure.id(), structure);
+            }
+            for (Structure structure : updated) {
+                pendingRemovals.remove(structure.id());
+                pendingUpserts.put(structure.id(), structure);
+            }
+        }
     }
 
     @PreDestroy
@@ -64,19 +78,38 @@ public class StructurePersistenceService {
                 Thread.currentThread().interrupt();
             }
         }
-        flushIfDirtySafely();
+        flushPendingSafely();
     }
 
-    public void flushIfDirtySafely() {
-        if (!dirty.compareAndSet(true, false)) {
-            return;
+    public void flushPendingSafely() {
+        List<Structure> upsertsToFlush;
+        List<String> removalsToFlush;
+        synchronized (deltaLock) {
+            if (pendingUpserts.isEmpty() && pendingRemovals.isEmpty()) {
+                return;
+            }
+            upsertsToFlush = new ArrayList<>(pendingUpserts.values());
+            removalsToFlush = new ArrayList<>(pendingRemovals);
+            pendingUpserts.clear();
+            pendingRemovals.clear();
         }
+
         try {
-            List<Structure> snapshot = latestSnapshot.get();
-            repository.saveAll(snapshot);
+            store.applyChanges(upsertsToFlush, removalsToFlush);
         } catch (Exception e) {
-            dirty.set(true);
-            log.error("Failed to persist structures to disk", e);
+            synchronized (deltaLock) {
+                for (String id : removalsToFlush) {
+                    if (!pendingUpserts.containsKey(id)) {
+                        pendingRemovals.add(id);
+                    }
+                }
+                for (Structure structure : upsertsToFlush) {
+                    if (!pendingRemovals.contains(structure.id())) {
+                        pendingUpserts.putIfAbsent(structure.id(), structure);
+                    }
+                }
+            }
+            log.error("Failed to persist structure changes to PostgreSQL", e);
         }
     }
 }
