@@ -1,50 +1,51 @@
 # GD Center
 
-**GD Center** é um jogo multiplayer 3D no navegador ambientado no campus da Universidade Federal da Grande Dourados (UFGD), desenvolvido como projeto acadêmico.
+**GD Center** is a 3D multiplayer browser game set on the Universidade Federal da Grande Dourados (UFGD) campus, developed as an academic project.
 
-## Pré-requisitos
+## Prerequisites
 
-Certifique-se de ter instalado em sua máquina:
-- **Java 21 (LTS)** (recomendado: Eclipse Temurin 21)
-- **Node.js 22 LTS** (mínimo 22.12; acompanha o `npm`)
+Make sure you have the following installed on your machine:
+- **Java 21 (LTS)** (recommended: Eclipse Temurin 21)
+- **Node.js 22 LTS** (minimum 22.12; includes `npm`)
 - **Git**
 
-*(Não é necessário instalar o Maven globalmente, pois o backend utiliza o Maven Wrapper).*
+*(You do not need to install Maven globally, as the backend uses the Maven Wrapper.)*
 
-## Estrutura de Pastas
+## Folder Structure
 
 ```text
 gd-center/
-├── backend/       # Servidor Java 21 + Spring Boot 4.1.2 (Web & WebSocket)
-├── frontend/      # Cliente Web React + JavaScript + Three.js (Vite)
-├── .gitattributes # Padronização de quebras de linha (LF/CRLF)
-├── .gitignore     # Arquivos ignorados pelo Git na raiz do monorepo
-└── README.md      # Documentação do projeto
+├── backend/       # Java 21 + Spring Boot 4.1.2 server (Web & WebSocket)
+├── frontend/      # React + JavaScript + Three.js web client (Vite)
+├── tools/         # Procedural campus layout generator
+├── .gitattributes # Line ending normalization (LF/CRLF)
+├── .gitignore     # Git ignore rules for the monorepo root
+└── README.md      # Project documentation
 ```
 
-## Como Executar o Projeto
+## How to Run the Project
 
-### 1. Backend (Porta `8080`)
+### 1. Backend (Port `8080`)
 
-Acesse a pasta `backend/` e execute o projeto usando o Maven Wrapper:
+Navigate to the `backend/` folder and start the server using the Maven Wrapper:
 
-**No Linux / macOS:**
+**On Linux / macOS:**
 ```bash
 cd backend
 ./mvnw spring-boot:run
 ```
 
-**No Windows:**
+**On Windows:**
 ```powershell
 cd backend
 .\mvnw.cmd spring-boot:run
 ```
 
-O servidor estará disponível em `http://localhost:8080`.
+The server will be available at `http://localhost:8080`.
 
-### 2. Frontend (Porta `5173`)
+### 2. Frontend (Port `5173`)
 
-Em outro terminal, acesse a pasta `frontend/`, instale as dependências e inicie o servidor de desenvolvimento:
+In another terminal, navigate to the `frontend/` folder, install dependencies, and start the development server:
 
 ```bash
 cd frontend
@@ -52,4 +53,4 @@ npm install
 npm run dev
 ```
 
-A aplicação web estará disponível em `http://localhost:5173` (com proxy configurado para `/api` -> `http://localhost:8080` e `/ws` -> `ws://localhost:8080`).
+The web application will be available at `http://localhost:5173` (with proxy rules configured for `/api` -> `http://localhost:8080` and `/ws` -> `ws://localhost:8080`).
