@@ -7,9 +7,14 @@ export class InputManager {
   constructor(canvasElement, callbacks) {
     this.canvasElement = canvasElement
     this.callbacks = callbacks
+    this.buildHandler = null
 
     this.yaw = 0
     this.pitch = 0
+
+    this.cursorNdcX = 0
+    this.cursorNdcY = 0
+    this.hasCursorPosition = false
 
     this.keys = {
       KeyW: false,
@@ -18,6 +23,7 @@ export class InputManager {
       KeyD: false,
       ShiftLeft: false,
       Space: false,
+      KeyC: false,
     }
 
     this.attachListeners()
@@ -25,6 +31,10 @@ export class InputManager {
 
   get isPointerLocked() {
     return document.pointerLockElement === this.canvasElement
+  }
+
+  setBuildHandler(handler) {
+    this.buildHandler = handler
   }
 
   setLookAngles(yaw, pitch) {
@@ -48,18 +58,49 @@ export class InputManager {
   }
 
   clearKeys() {
-    this.keys.KeyW = false
-    this.keys.KeyA = false
-    this.keys.KeyS = false
-    this.keys.KeyD = false
-    this.keys.ShiftLeft = false
-    this.keys.Space = false
+    for (const code of Object.keys(this.keys)) {
+      this.keys[code] = false
+    }
   }
 
-  requestPointerLock() {
-    if (useGameStore.getState().buildMode) return
+  requestPointerLock({ allowInBuildMode = false } = {}) {
+    if (!allowInBuildMode && useGameStore.getState().buildMode) return
     if (!this.isPointerLocked) {
       this.canvasElement.requestPointerLock?.()
+    } else {
+      this.callbacks.onPointerLockChange?.(true)
+    }
+  }
+
+  exitPointerLock() {
+    if (this.isPointerLocked) {
+      document.exitPointerLock?.()
+    }
+  }
+
+  togglePointerLock() {
+    if (this.isPointerLocked) {
+      this.exitPointerLock()
+    } else {
+      this.requestPointerLock({ allowInBuildMode: true })
+    }
+  }
+
+  updateCursorNdc(clientX, clientY) {
+    const rect = this.canvasElement.getBoundingClientRect()
+    if (rect.width <= 0 || rect.height <= 0) return
+    this.cursorNdcX = ((clientX - rect.left) / rect.width) * 2 - 1
+    this.cursorNdcY = -((clientY - rect.top) / rect.height) * 2 + 1
+    this.hasCursorPosition = true
+  }
+
+  getActiveNdc() {
+    if (this.isPointerLocked) {
+      return { x: 0, y: 0 }
+    }
+    return {
+      x: this.hasCursorPosition ? this.cursorNdcX : 0,
+      y: this.hasCursorPosition ? this.cursorNdcY : 0,
     }
   }
 
@@ -68,16 +109,43 @@ export class InputManager {
     this.requestPointerLock()
   }
 
+  onContextMenu = (e) => {
+    if (useGameStore.getState().buildMode) {
+      e.preventDefault()
+    }
+  }
+
+  onMouseDown = (e) => {
+    if (!useGameStore.getState().buildMode) return
+    if (e.target !== this.canvasElement) return
+    if (!this.isPointerLocked) {
+      this.updateCursorNdc(e.clientX, e.clientY)
+    }
+    this.buildHandler?.onMouseDown?.(e)
+  }
+
+  onMouseUp = (e) => {
+    if (!useGameStore.getState().buildMode) return
+    this.buildHandler?.onMouseUp?.(e)
+  }
+
   onPointerLockChange = () => {
     const locked = this.isPointerLocked
-    if (!locked) {
+    if (!locked && !useGameStore.getState().buildMode) {
       this.clearKeys()
     }
     this.callbacks.onPointerLockChange?.(locked)
   }
 
   onMouseMove = (e) => {
-    if (useGameStore.getState().buildMode) return
+    if (useGameStore.getState().buildMode) {
+      if (!this.isPointerLocked) {
+        this.updateCursorNdc(e.clientX, e.clientY)
+      }
+      this.buildHandler?.onMouseMove?.(e, this.isPointerLocked)
+      return
+    }
+
     if (!this.isPointerLocked) return
     this.yaw -= e.movementX * MOUSE_SENSITIVITY
     this.pitch = Math.max(
@@ -94,7 +162,39 @@ export class InputManager {
       return
     }
 
-    if (useGameStore.getState().buildMode) return
+    const store = useGameStore.getState()
+    const activeTag = document.activeElement?.tagName
+    const isInputFocused = activeTag === 'INPUT' || activeTag === 'TEXTAREA'
+
+    if (
+      store.screen === 'playing' &&
+      e.code === 'KeyB' &&
+      !isInputFocused &&
+      !e.ctrlKey &&
+      !e.metaKey
+    ) {
+      e.preventDefault()
+      this.buildHandler?.onToggleBuildMode?.()
+      return
+    }
+
+    if (store.buildMode) {
+      if (
+        !isInputFocused &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        e.code in this.keys
+      ) {
+        if (e.code === 'Space') {
+          e.preventDefault()
+        }
+        this.keys[e.code] = true
+        return
+      }
+      this.buildHandler?.onKeyDown?.(e, isInputFocused)
+      return
+    }
+
     if (!this.isPointerLocked) return
 
     if (e.code in this.keys) {
@@ -121,10 +221,14 @@ export class InputManager {
 
   onWindowBlur = () => {
     this.clearKeys()
+    this.buildHandler?.onBlur?.()
   }
 
   attachListeners() {
     this.canvasElement.addEventListener('click', this.onCanvasClick)
+    this.canvasElement.addEventListener('mousedown', this.onMouseDown)
+    window.addEventListener('mouseup', this.onMouseUp)
+    window.addEventListener('contextmenu', this.onContextMenu)
     document.addEventListener('pointerlockchange', this.onPointerLockChange)
     document.addEventListener('mousemove', this.onMouseMove)
     window.addEventListener('keydown', this.onKeyDown)
@@ -134,7 +238,11 @@ export class InputManager {
   }
 
   dispose() {
+    this.buildHandler = null
     this.canvasElement.removeEventListener('click', this.onCanvasClick)
+    this.canvasElement.removeEventListener('mousedown', this.onMouseDown)
+    window.removeEventListener('mouseup', this.onMouseUp)
+    window.removeEventListener('contextmenu', this.onContextMenu)
     document.removeEventListener('pointerlockchange', this.onPointerLockChange)
     document.removeEventListener('mousemove', this.onMouseMove)
     window.removeEventListener('keydown', this.onKeyDown)
@@ -142,8 +250,6 @@ export class InputManager {
     document.removeEventListener('visibilitychange', this.onVisibilityChange)
     window.removeEventListener('blur', this.onWindowBlur)
 
-    if (this.isPointerLocked) {
-      document.exitPointerLock?.()
-    }
+    this.exitPointerLock()
   }
 }

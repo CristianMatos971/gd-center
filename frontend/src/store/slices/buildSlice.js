@@ -12,7 +12,6 @@ const DEFAULT_DRAFT_COLOR = '#cccccc'
 
 export const initialBuildState = {
   buildMode: false,
-  buildTool: 'place',
   selectedKind: 'wall',
   draftSize: { ...DEFAULT_DRAFT_SIZE },
   draftColor: DEFAULT_DRAFT_COLOR,
@@ -40,7 +39,6 @@ export const getDefaultDraftState = (mapData) => {
 
 export const getResetBuildState = () => ({
   buildMode: false,
-  buildTool: 'place',
   selectedStructureId: null,
   selectedStructurePos: null,
   rejectionToast: null,
@@ -56,29 +54,18 @@ export const createBuildActions = (set) => ({
       selectedStructurePos: null,
     }),
 
-  setBuildTool: (buildTool) =>
-    set((state) => ({
-      buildTool,
-      selectedStructureId:
-        buildTool === 'place' ? null : state.selectedStructureId,
-      selectedStructurePos:
-        buildTool === 'place' ? null : state.selectedStructurePos,
-    })),
-
   selectBuildKind: (kind) =>
     set((state) => {
       const spec = state.mapData?.build?.kinds?.[kind]
       if (!spec) {
         return {
           selectedKind: kind,
-          buildTool: 'place',
           selectedStructureId: null,
           selectedStructurePos: null,
         }
       }
       return {
         selectedKind: kind,
-        buildTool: 'place',
         selectedStructureId: null,
         selectedStructurePos: null,
         draftSize: {
@@ -130,7 +117,6 @@ export const createBuildActions = (set) => ({
       if (!structure) return {}
       return {
         selectedKind: structure.kind || state.selectedKind,
-        buildTool: 'place',
         selectedStructureId: null,
         selectedStructurePos: null,
         draftSize: {

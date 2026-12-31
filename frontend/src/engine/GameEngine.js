@@ -98,7 +98,6 @@ export class GameEngine {
     })
 
     this.buildController = new BuildController({
-      canvasElement: this.sceneManager.domElement,
       sceneManager: this.sceneManager,
       groundMesh: this.groundMesh,
       structureManager: this.structureManager,
