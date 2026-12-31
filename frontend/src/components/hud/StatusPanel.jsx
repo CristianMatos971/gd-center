@@ -24,8 +24,7 @@ export function StatusPanel() {
         <strong>{onlineCount}</strong>
       </div>
       <div className={styles.hint}>
-        B: {buildMode ? 'Sair Construção' : 'Construir'} | F3: Debug | F4:
-        Latência
+        B: {buildMode ? 'Sair Construção' : 'Construir'} | F3: Debug
       </div>
     </div>
   )

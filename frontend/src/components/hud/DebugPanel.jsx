@@ -24,10 +24,6 @@ export function DebugPanel() {
       </div>
       <div>Tick do servidor: {debugStats.serverTick}</div>
       <div>FPS: {debugStats.fps}</div>
-      <div>
-        Latência simulada (F4): ±{debugStats.fakeLatencyMs} ms (
-        {debugStats.fakeLatencyMs * 2} ms RTT extra)
-      </div>
     </div>
   )
 }

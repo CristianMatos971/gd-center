@@ -4,7 +4,6 @@ export const initialDebugStats = {
   lastCorrectionDistance: 0,
   serverTick: 0,
   fps: 0,
-  fakeLatencyMs: 0,
 }
 
 export const initialDebugState = {

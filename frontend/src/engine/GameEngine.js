@@ -13,7 +13,6 @@ const MAX_ACCUMULATOR_STEPS = 5
 export class GameEngine {
   constructor(container, mapData, playerName) {
     this.mapData = mapData
-    
     this.isDisposed = false
     this.animationFrameId = null
     this.accumulator = 0
@@ -46,10 +45,6 @@ export class GameEngine {
       },
       onToggleDebug: () => {
         useGameStore.getState().actions.toggleDebugVisible()
-      },
-      onCycleFakeLatency: () => {
-        const fakeLatencyMs = this.networkClient.cycleFakeLatency()
-        useGameStore.getState().actions.updateDebugStats({ fakeLatencyMs })
       },
       onTabVisible: () => {
         this.accumulator = 0
@@ -269,7 +264,6 @@ export class GameEngine {
           lastCorrectionDistance: this.localPlayer.lastCorrectionDistance,
           serverTick: this.latestServerTick,
           fps: this.currentFps,
-          fakeLatencyMs: this.networkClient.fakeLatencyMs,
         })
       }
     }

@@ -93,11 +93,6 @@ export class InputManager {
       this.callbacks.onToggleDebug?.()
       return
     }
-    if (e.code === 'F4') {
-      e.preventDefault()
-      this.callbacks.onCycleFakeLatency?.()
-      return
-    }
 
     if (useGameStore.getState().buildMode) return
     if (!this.isPointerLocked) return

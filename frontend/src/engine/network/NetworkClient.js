@@ -1,5 +1,4 @@
 const PING_INTERVAL_MS = 1000
-const FAKE_LATENCY_STEPS = [0, 100, 200]
 
 export class NetworkClient {
   constructor(playerName, handlers) {
@@ -8,15 +7,9 @@ export class NetworkClient {
 
     this.ws = null
     this.pingTimerId = null
-    this.activeTimeouts = new Set()
     this.isDisposed = false
     this.hasWelcomed = false
-
-    this.fakeLatencyIndex = 0
-    this.fakeLatencyMs = 0
     this.latestRtt = 0
-    this.lastInboundDeliverAt = 0
-    this.lastOutboundDeliverAt = 0
   }
 
   connect() {
@@ -47,26 +40,7 @@ export class NetworkClient {
       } catch {
         return
       }
-
-      const now = performance.now()
-      const targetDeliverAt = Math.max(
-        this.lastInboundDeliverAt,
-        now + this.fakeLatencyMs
-      )
-      this.lastInboundDeliverAt = targetDeliverAt
-      const waitMs = Math.max(0, targetDeliverAt - now)
-
-      if (waitMs > 0) {
-        const timerId = window.setTimeout(() => {
-          this.activeTimeouts.delete(timerId)
-          if (!this.isDisposed) {
-            this.dispatchMessage(parsed)
-          }
-        }, waitMs)
-        this.activeTimeouts.add(timerId)
-      } else {
-        this.dispatchMessage(parsed)
-      }
+      this.dispatchMessage(parsed)
     })
 
     ws.addEventListener('close', () => {
@@ -81,26 +55,8 @@ export class NetworkClient {
   }
 
   send(payload) {
-    const serialized = JSON.stringify(payload)
-    const now = performance.now()
-    const targetDeliverAt = Math.max(
-      this.lastOutboundDeliverAt,
-      now + this.fakeLatencyMs
-    )
-    this.lastOutboundDeliverAt = targetDeliverAt
-    const waitMs = Math.max(0, targetDeliverAt - now)
-
-    if (waitMs > 0) {
-      const timerId = window.setTimeout(() => {
-        this.activeTimeouts.delete(timerId)
-        if (!this.isDisposed && this.ws?.readyState === WebSocket.OPEN) {
-          this.ws.send(serialized)
-        }
-      }, waitMs)
-      this.activeTimeouts.add(timerId)
-    } else if (this.ws?.readyState === WebSocket.OPEN) {
-      this.ws.send(serialized)
-    }
+    if (this.isDisposed || this.ws?.readyState !== WebSocket.OPEN) return
+    this.ws.send(JSON.stringify(payload))
   }
 
   sendInput(stepInput) {
@@ -153,13 +109,6 @@ export class NetworkClient {
     })
   }
 
-  cycleFakeLatency() {
-    this.fakeLatencyIndex =
-      (this.fakeLatencyIndex + 1) % FAKE_LATENCY_STEPS.length
-    this.fakeLatencyMs = FAKE_LATENCY_STEPS[this.fakeLatencyIndex]
-    return this.fakeLatencyMs
-  }
-
   dispatchMessage(msg) {
     switch (msg.type) {
       case 'welcome':
@@ -200,11 +149,6 @@ export class NetworkClient {
       clearInterval(this.pingTimerId)
       this.pingTimerId = null
     }
-
-    for (const timerId of this.activeTimeouts) {
-      clearTimeout(timerId)
-    }
-    this.activeTimeouts.clear()
 
     if (this.ws) {
       this.ws.close()
