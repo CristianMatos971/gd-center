@@ -64,7 +64,7 @@ public class GameLoopService {
             t.setDaemon(true);
             return t;
         });
-        this.executor.scheduleAtFixedRate(this::runTickSafely, 0L, periodNanos, TimeUnit.NANOSECONDS);
+        this.executor.scheduleAtFixedRate(this::tick, 0L, periodNanos, TimeUnit.NANOSECONDS);
         log.info("Authoritative GameLoop started at {} Hz ({} ns/tick)", tickRate, periodNanos);
     }
 
@@ -82,53 +82,33 @@ public class GameLoopService {
         structureRegistry.flushPendingChanges();
     }
 
-    public void enqueueJoin(WebSocketSession session, JoinRequestDTO request) {
-        commandQueue.offer(new LoopCommand.JoinCommand(session, request));
-    }
-
-    public void enqueueInput(String sessionId, PlayerInputDTO input) {
-        commandQueue.offer(new LoopCommand.InputCommand(sessionId, input));
-    }
-
-    public void enqueueAction(String sessionId, String type, JsonNode payload) {
-        commandQueue.offer(new LoopCommand.ActionCommand(sessionId, type, payload));
-    }
-
-    public void enqueueLeave(String sessionId) {
-        commandQueue.offer(new LoopCommand.LeaveCommand(sessionId));
-    }
-
-    private void runTickSafely() {
+    private void tick() {
         try {
-            tick();
+            currentTick++;
+
+            LoopCommand cmd;
+            while ((cmd = commandQueue.poll()) != null) {
+                switch (cmd) {
+                    case LoopCommand.JoinCommand joinCmd -> handleJoin(joinCmd);
+                    case LoopCommand.InputCommand inputCmd -> handleInputEnqueue(inputCmd);
+                    case LoopCommand.ActionCommand actionCmd -> handleActionEnqueue(actionCmd);
+                    case LoopCommand.LeaveCommand leaveCmd -> handleLeave(leaveCmd);
+                }
+            }
+
+            stepAllPlayers();
+            processAllPlayersActions(System.nanoTime());
+            actionDispatcher.onTickEnd();
+
+            if (currentTick % SNAPSHOT_INTERVAL_TICKS == 0 && !playerRegistry.isEmpty()) {
+                broadcaster.broadcastSnapshot(
+                        currentTick,
+                        playerRegistry.buildSnapshotEntries(),
+                        playerRegistry.getAllPlayers()
+                );
+            }
         } catch (Throwable t) {
             log.error("Unexpected error in GameLoop tick {}", currentTick, t);
-        }
-    }
-
-    private void tick() {
-        currentTick++;
-
-        LoopCommand cmd;
-        while ((cmd = commandQueue.poll()) != null) {
-            switch (cmd) {
-                case LoopCommand.JoinCommand joinCmd -> handleJoin(joinCmd);
-                case LoopCommand.InputCommand inputCmd -> handleInputEnqueue(inputCmd);
-                case LoopCommand.ActionCommand actionCmd -> handleActionEnqueue(actionCmd);
-                case LoopCommand.LeaveCommand leaveCmd -> handleLeave(leaveCmd);
-            }
-        }
-
-        stepAllPlayers();
-        processAllPlayersActions(System.nanoTime());
-        actionDispatcher.onTickEnd();
-
-        if (currentTick % SNAPSHOT_INTERVAL_TICKS == 0 && !playerRegistry.isEmpty()) {
-            broadcaster.broadcastSnapshot(
-                    currentTick,
-                    playerRegistry.buildSnapshotEntries(),
-                    playerRegistry.getAllPlayers()
-            );
         }
     }
 
@@ -224,5 +204,21 @@ public class GameLoopService {
         if (removed != null) {
             broadcaster.broadcastPlayerLeft(removed.getId(), playerRegistry.getAllPlayers());
         }
+    }
+
+    public void enqueueJoin(WebSocketSession session, JoinRequestDTO request) {
+        commandQueue.offer(new LoopCommand.JoinCommand(session, request));
+    }
+
+    public void enqueueInput(String sessionId, PlayerInputDTO input) {
+        commandQueue.offer(new LoopCommand.InputCommand(sessionId, input));
+    }
+
+    public void enqueueAction(String sessionId, String type, JsonNode payload) {
+        commandQueue.offer(new LoopCommand.ActionCommand(sessionId, type, payload));
+    }
+
+    public void enqueueLeave(String sessionId) {
+        commandQueue.offer(new LoopCommand.LeaveCommand(sessionId));
     }
 }
