@@ -1,13 +1,11 @@
 package gdcenter.game;
 
-import gdcenter.dto.inbound.BuildAction;
 import gdcenter.dto.inbound.JoinRequestDTO;
 import gdcenter.dto.inbound.PlayerInputDTO;
 import gdcenter.map.MapData;
 import gdcenter.map.MapService;
 import gdcenter.movement.ColliderBox;
 import gdcenter.movement.MovementSystem;
-import gdcenter.structure.BuildCommandProcessor;
 import gdcenter.structure.StructureRegistry;
 import jakarta.annotation.PostConstruct;
 import jakarta.annotation.PreDestroy;
@@ -15,6 +13,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.socket.WebSocketSession;
+import tools.jackson.databind.JsonNode;
 
 import java.util.List;
 import java.util.Optional;
@@ -28,12 +27,13 @@ public class GameLoopService {
 
     private static final Logger log = LoggerFactory.getLogger(GameLoopService.class);
     private static final int MAX_INPUTS_PER_TICK = 8;
+    private static final int MAX_ACTIONS_PER_TICK = 8;
     private static final int SNAPSHOT_INTERVAL_TICKS = 3;
 
     private final MapService mapService;
     private final PlayerRegistry playerRegistry;
     private final StructureRegistry structureRegistry;
-    private final BuildCommandProcessor buildCommandProcessor;
+    private final ActionDispatcher actionDispatcher;
     private final WebSocketBroadcaster broadcaster;
     private final ConcurrentLinkedQueue<LoopCommand> commandQueue = new ConcurrentLinkedQueue<>();
 
@@ -44,13 +44,13 @@ public class GameLoopService {
             MapService mapService,
             PlayerRegistry playerRegistry,
             StructureRegistry structureRegistry,
-            BuildCommandProcessor buildCommandProcessor,
+            ActionDispatcher actionDispatcher,
             WebSocketBroadcaster broadcaster
     ) {
         this.mapService = mapService;
         this.playerRegistry = playerRegistry;
         this.structureRegistry = structureRegistry;
-        this.buildCommandProcessor = buildCommandProcessor;
+        this.actionDispatcher = actionDispatcher;
         this.broadcaster = broadcaster;
     }
 
@@ -90,8 +90,8 @@ public class GameLoopService {
         commandQueue.offer(new LoopCommand.InputCommand(sessionId, input));
     }
 
-    public void enqueueBuild(String sessionId, BuildAction action) {
-        commandQueue.offer(new LoopCommand.BuildCommand(sessionId, action));
+    public void enqueueAction(String sessionId, String type, JsonNode payload) {
+        commandQueue.offer(new LoopCommand.ActionCommand(sessionId, type, payload));
     }
 
     public void enqueueLeave(String sessionId) {
@@ -114,13 +114,14 @@ public class GameLoopService {
             switch (cmd) {
                 case LoopCommand.JoinCommand joinCmd -> handleJoin(joinCmd);
                 case LoopCommand.InputCommand inputCmd -> handleInputEnqueue(inputCmd);
-                case LoopCommand.BuildCommand buildCmd -> handleBuildEnqueue(buildCmd);
+                case LoopCommand.ActionCommand actionCmd -> handleActionEnqueue(actionCmd);
                 case LoopCommand.LeaveCommand leaveCmd -> handleLeave(leaveCmd);
             }
         }
 
         stepAllPlayers();
-        buildCommandProcessor.processAllPlayersBuildQueues(System.nanoTime());
+        processAllPlayersActions(System.nanoTime());
+        actionDispatcher.onTickEnd();
 
         if (currentTick % SNAPSHOT_INTERVAL_TICKS == 0 && !playerRegistry.isEmpty()) {
             broadcaster.broadcastSnapshot(
@@ -150,6 +151,18 @@ public class GameLoopService {
                         colliders
                 );
                 player.applyStep(nextState, queued.yaw(), queued.pitch(), queued.seq());
+            }
+        }
+    }
+
+    private void processAllPlayersActions(long nowNanos) {
+        for (PlayerSessionState player : playerRegistry.getAllPlayers()) {
+            for (int i = 0; i < MAX_ACTIONS_PER_TICK; i++) {
+                PlayerSessionState.QueuedAction queued = player.pollAction();
+                if (queued == null) {
+                    break;
+                }
+                actionDispatcher.dispatch(player, queued.type(), queued.payload(), nowNanos);
             }
         }
     }
@@ -199,10 +212,10 @@ public class GameLoopService {
         }
     }
 
-    private void handleBuildEnqueue(LoopCommand.BuildCommand cmd) {
+    private void handleActionEnqueue(LoopCommand.ActionCommand cmd) {
         PlayerSessionState player = playerRegistry.getBySessionId(cmd.sessionId());
         if (player != null) {
-            player.enqueueBuildAction(cmd.action());
+            player.enqueueAction(cmd.type(), cmd.payload());
         }
     }
 

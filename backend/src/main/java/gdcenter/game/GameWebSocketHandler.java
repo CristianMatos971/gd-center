@@ -1,6 +1,5 @@
 package gdcenter.game;
 
-import gdcenter.dto.inbound.BuildAction;
 import gdcenter.dto.inbound.JoinRequestDTO;
 import gdcenter.dto.inbound.PingRequestDTO;
 import gdcenter.dto.inbound.PlayerInputDTO;
@@ -26,16 +25,19 @@ public class GameWebSocketHandler extends TextWebSocketHandler {
     private static final int BUFFER_SIZE_LIMIT_BYTES = 64 * 1024;
 
     private final GameLoopService gameLoopService;
+    private final ActionDispatcher actionDispatcher;
     private final WebSocketBroadcaster broadcaster;
     private final ObjectMapper objectMapper;
     private final Map<String, WebSocketSession> decoratedSessions = new ConcurrentHashMap<>();
 
     public GameWebSocketHandler(
             GameLoopService gameLoopService,
+            ActionDispatcher actionDispatcher,
             WebSocketBroadcaster broadcaster,
             ObjectMapper objectMapper
     ) {
         this.gameLoopService = gameLoopService;
+        this.actionDispatcher = actionDispatcher;
         this.broadcaster = broadcaster;
         this.objectMapper = objectMapper;
     }
@@ -56,13 +58,11 @@ public class GameWebSocketHandler extends TextWebSocketHandler {
             root = objectMapper.readTree(message.getPayload());
         } catch (Exception e) {
             log.warn("Malformed JSON from session {}: {}", session.getId(), e.getMessage());
-            gameLoopService.enqueueBuild(session.getId(), new BuildAction.Invalid("Malformed JSON"));
             return;
         }
 
         if (root == null || !root.isObject()) {
             log.warn("Non-object JSON from session {}", session.getId());
-            gameLoopService.enqueueBuild(session.getId(), new BuildAction.Invalid("Non-object JSON"));
             return;
         }
 
@@ -73,9 +73,13 @@ public class GameWebSocketHandler extends TextWebSocketHandler {
                     .ifPresent(input -> gameLoopService.enqueueInput(session.getId(), input));
             case "ping" -> PingRequestDTO.fromJson(root)
                     .ifPresent(ping -> broadcaster.sendPong(decorated, ping.t()));
-            case "build_place", "build_update", "build_remove" ->
-                    gameLoopService.enqueueBuild(session.getId(), BuildAction.fromJson(type, root));
-            default -> log.debug("Unknown WebSocket message type '{}' from session {}", type, session.getId());
+            default -> {
+                if (actionDispatcher.supports(type)) {
+                    gameLoopService.enqueueAction(session.getId(), type, root);
+                } else {
+                    log.debug("Unknown WebSocket message type '{}' from session {}", type, session.getId());
+                }
+            }
         }
     }
 

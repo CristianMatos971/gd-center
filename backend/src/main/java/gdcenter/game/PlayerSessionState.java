@@ -1,29 +1,32 @@
 package gdcenter.game;
 
-import gdcenter.dto.inbound.BuildAction;
 import gdcenter.dto.inbound.PlayerInputDTO;
 import gdcenter.dto.outbound.PlayerStateDTO;
 import gdcenter.dto.outbound.PlayerSummaryDTO;
 import gdcenter.dto.outbound.SnapshotPlayerDTO;
 import gdcenter.movement.MovementSystem;
 import org.springframework.web.socket.WebSocketSession;
+import tools.jackson.databind.JsonNode;
 
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.HashMap;
+import java.util.Map;
 
 public class PlayerSessionState {
 
     public static final int MAX_INPUT_QUEUE_SIZE = 120;
-    public static final int MAX_BUILD_QUEUE_SIZE = 64;
-    public static final int MAX_BUILD_COMMANDS_PER_SECOND = 10;
+    public static final int MAX_ACTION_QUEUE_SIZE = 64;
     private static final long ONE_SECOND_NANOS = 1_000_000_000L;
+
+    public record QueuedAction(String type, JsonNode payload) {}
 
     private final String id;
     private final String name;
     private final WebSocketSession session;
     private final Deque<PlayerInputDTO> inputQueue = new ArrayDeque<>(MAX_INPUT_QUEUE_SIZE);
-    private final Deque<BuildAction> buildQueue = new ArrayDeque<>(MAX_BUILD_QUEUE_SIZE);
-    private final Deque<Long> buildCommandTimestampsNanos = new ArrayDeque<>(MAX_BUILD_COMMANDS_PER_SECOND + 1);
+    private final Deque<QueuedAction> actionQueue = new ArrayDeque<>(MAX_ACTION_QUEUE_SIZE);
+    private final Map<String, Deque<Long>> rateLimitBuckets = new HashMap<>();
 
     private double x;
     private double y;
@@ -67,26 +70,30 @@ public class PlayerSessionState {
         return inputQueue.pollFirst();
     }
 
-    public void enqueueBuildAction(BuildAction action) {
-        if (buildQueue.size() >= MAX_BUILD_QUEUE_SIZE) {
-            buildQueue.pollFirst();
+    public void enqueueAction(String type, JsonNode payload) {
+        if (actionQueue.size() >= MAX_ACTION_QUEUE_SIZE) {
+            actionQueue.pollFirst();
         }
-        buildQueue.addLast(action);
+        actionQueue.addLast(new QueuedAction(type, payload));
     }
 
-    public BuildAction pollBuildAction() {
-        return buildQueue.pollFirst();
+    public QueuedAction pollAction() {
+        return actionQueue.pollFirst();
     }
 
-    public boolean tryConsumeBuildRateLimit(long nowNanos) {
+    public boolean tryConsumeRateLimit(String bucket, int maxPerSecond, long nowNanos) {
+        Deque<Long> timestamps = rateLimitBuckets.computeIfAbsent(
+                bucket,
+                ignored -> new ArrayDeque<>(maxPerSecond + 1)
+        );
         long cutoff = nowNanos - ONE_SECOND_NANOS;
-        while (!buildCommandTimestampsNanos.isEmpty() && buildCommandTimestampsNanos.peekFirst() <= cutoff) {
-            buildCommandTimestampsNanos.pollFirst();
+        while (!timestamps.isEmpty() && timestamps.peekFirst() <= cutoff) {
+            timestamps.pollFirst();
         }
-        if (buildCommandTimestampsNanos.size() >= MAX_BUILD_COMMANDS_PER_SECOND) {
+        if (timestamps.size() >= maxPerSecond) {
             return false;
         }
-        buildCommandTimestampsNanos.addLast(nowNanos);
+        timestamps.addLast(nowNanos);
         return true;
     }
 
@@ -116,9 +123,7 @@ public class PlayerSessionState {
     }
 
     public SnapshotPlayerDTO toSnapshotDTO() {
-        return new SnapshotPlayerDTO(
-                id, x, y, z, vy, onGround, yaw, pitch, lastProcessedSeq
-        );
+        return new SnapshotPlayerDTO(id, x, y, z, vy, onGround, yaw, pitch, lastProcessedSeq);
     }
 
     public String getId() {

@@ -4,6 +4,7 @@ import gdcenter.dto.inbound.BuildAction;
 import gdcenter.dto.inbound.BuildPlaceRequestDTO;
 import gdcenter.dto.inbound.BuildRemoveRequestDTO;
 import gdcenter.dto.inbound.BuildUpdateRequestDTO;
+import gdcenter.game.GameActionHandler;
 import gdcenter.game.PlayerRegistry;
 import gdcenter.game.PlayerSessionState;
 import gdcenter.game.WebSocketBroadcaster;
@@ -12,15 +13,23 @@ import gdcenter.map.MapService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
+import tools.jackson.databind.JsonNode;
 
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 @Component
-public class BuildCommandProcessor {
+public class BuildCommandProcessor implements GameActionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(BuildCommandProcessor.class);
-    public static final int MAX_BUILD_COMMANDS_PER_TICK = 8;
+    private static final String RATE_LIMIT_BUCKET = "build";
+    private static final int MAX_BUILD_COMMANDS_PER_SECOND = 10;
+    private static final Set<String> SUPPORTED_TYPES = Set.of(
+            "build_place",
+            "build_update",
+            "build_remove"
+    );
 
     private final MapService mapService;
     private final PlayerRegistry playerRegistry;
@@ -42,33 +51,20 @@ public class BuildCommandProcessor {
         this.broadcaster = broadcaster;
     }
 
-    public void processAllPlayersBuildQueues(long nowNanos) {
-        MapData mapData = mapService.getMapData();
-        for (PlayerSessionState player : playerRegistry.getAllPlayers()) {
-            for (int i = 0; i < MAX_BUILD_COMMANDS_PER_TICK; i++) {
-                BuildAction action = player.pollBuildAction();
-                if (action == null) {
-                    break;
-                }
-                processSingleAction(player, action, mapData, nowNanos);
-            }
-        }
-
-        structureRegistry.drainTickChanges().ifPresent(updateDto ->
-                broadcaster.broadcastStructuresUpdate(updateDto, playerRegistry.getAllPlayers())
-        );
+    @Override
+    public Set<String> supportedTypes() {
+        return SUPPORTED_TYPES;
     }
 
-    private void processSingleAction(
-            PlayerSessionState player,
-            BuildAction action,
-            MapData mapData,
-            long nowNanos
-    ) {
-        if (!player.tryConsumeBuildRateLimit(nowNanos)) {
+    @Override
+    public void handle(PlayerSessionState player, String type, JsonNode payload, long nowNanos) {
+        if (!player.tryConsumeRateLimit(RATE_LIMIT_BUCKET, MAX_BUILD_COMMANDS_PER_SECOND, nowNanos)) {
             broadcaster.sendBuildRejected(player.getSession(), BuildRejectionCode.RATE_LIMITED);
             return;
         }
+
+        BuildAction action = BuildAction.fromJson(type, payload);
+        MapData mapData = mapService.getMapData();
 
         switch (action) {
             case BuildAction.Invalid invalid -> {
@@ -79,6 +75,13 @@ public class BuildCommandProcessor {
             case BuildAction.Update update -> handleUpdate(player, update.request(), mapData);
             case BuildAction.Remove remove -> handleRemove(player, remove.request());
         }
+    }
+
+    @Override
+    public void onTickEnd() {
+        structureRegistry.drainTickChanges().ifPresent(updateDto ->
+                broadcaster.broadcastStructuresUpdate(updateDto, playerRegistry.getAllPlayers())
+        );
     }
 
     private void handlePlace(PlayerSessionState player, BuildPlaceRequestDTO req, MapData mapData) {
